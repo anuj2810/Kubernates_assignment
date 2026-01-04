@@ -1,0 +1,24 @@
+---
+# ConfigMap for Flask Application
+# Stores non-sensitive configuration data
+# Can be mounted as environment variables or files
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flask-config
+  namespace: default
+  labels:
+    app: flask-app
+data:
+  # Application configuration
+  FLASK_ENV: "production"
+  LOG_LEVEL: "info"
+  
+  # MongoDB configuration (non-sensitive)
+  MONGO_DATABASE: "flaskdb"
+  MONGO_COLLECTION: "records"
+  
+  # Application settings
+  WORKERS: "4"
+  TIMEOUT: "30"

@@ -1,0 +1,37 @@
+---
+# Flask Application Service
+# NodePort service to expose Flask app outside the cluster
+# Accessible via Minikube IP on a specific port
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: flask-service
+  namespace: default
+  labels:
+    app: flask-app
+    component: backend
+spec:
+  # NodePort: Exposes service on each node's IP at a static port
+  # Allows external access to the service
+  # Port range: 30000-32767
+  type: NodePort
+  
+  # Selector to target Flask app pods
+  selector:
+    app: flask-app
+    component: backend
+  
+  ports:
+  - port: 80              # Service port (internal)
+    targetPort: 5000      # Container port
+    protocol: TCP
+    name: http
+    # nodePort: 30080     # Optional: Specify static NodePort
+                          # If omitted, Kubernetes assigns a random port in range
+  
+  # Session affinity - keeps client connected to same pod
+  # sessionAffinity: ClientIP
+  # sessionAffinityConfig:
+  #   clientIP:
+  #     timeoutSeconds: 10800

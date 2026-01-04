@@ -1,0 +1,117 @@
+---
+# MongoDB StatefulSet
+# Manages stateful MongoDB pods with stable network identities
+# Provides persistent storage for database data
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongodb
+  namespace: default
+  labels:
+    app: mongodb
+    component: database
+spec:
+  # Service name for stable network identity
+  serviceName: mongodb-service
+  
+  # Number of MongoDB replicas (single instance for this project)
+  # For production, consider MongoDB ReplicaSet (3+ replicas)
+  replicas: 1
+  
+  # Pod selector
+  selector:
+    matchLabels:
+      app: mongodb
+      component: database
+  
+  # Pod template
+  template:
+    metadata:
+      labels:
+        app: mongodb
+        component: database
+    spec:
+      # Security context for the pod
+      securityContext:
+        fsGroup: 999  # MongoDB group ID
+      
+      containers:
+      - name: mongodb
+        # Official MongoDB image
+        image: mongo:7.0
+        
+        ports:
+        - containerPort: 27017
+          name: mongodb
+          protocol: TCP
+        
+        # Environment variables for MongoDB authentication
+        env:
+        # Initialize root user with credentials from secret
+        - name: MONGO_INITDB_ROOT_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secret
+              key: mongodb-username
+        
+        - name: MONGO_INITDB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secret
+              key: mongodb-password
+        
+        # Database name (optional)
+        - name: MONGO_INITDB_DATABASE
+          value: "flaskdb"
+        
+        # Volume mount for persistent storage
+        volumeMounts:
+        - name: mongodb-storage
+          mountPath: /data/db
+        
+        # Resource limits and requests
+        resources:
+          requests:
+            cpu: 250m        # 0.25 CPU cores
+            memory: 512Mi    # 512 MiB RAM
+          limits:
+            cpu: 500m        # 0.5 CPU cores max
+            memory: 1Gi      # 1 GiB RAM max
+        
+        # Liveness probe - checks if MongoDB is running
+        # Kubernetes will restart the container if this fails
+        livenessProbe:
+          exec:
+            command:
+            - mongosh
+            - --eval
+            - "db.adminCommand('ping')"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        # Readiness probe - checks if MongoDB is ready to accept connections
+        # Pod won't receive traffic until this succeeds
+        readinessProbe:
+          exec:
+            command:
+            - mongosh
+            - --eval
+            - "db.adminCommand('ping')"
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      
+      # Volume claim for persistent storage
+      volumes:
+      - name: mongodb-storage
+        persistentVolumeClaim:
+          claimName: mongodb-pvc
+  
+  # Update strategy for StatefulSet
+  # RollingUpdate ensures zero-downtime updates
+  updateStrategy:
+    type: RollingUpdate

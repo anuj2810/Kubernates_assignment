@@ -1,0 +1,29 @@
+---
+# PersistentVolumeClaim for MongoDB
+# Claims storage from the PersistentVolume
+# Used by MongoDB StatefulSet for data persistence
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-pvc
+  namespace: default
+  labels:
+    app: mongodb
+spec:
+  # Storage class must match PV's storageClassName
+  storageClassName: manual
+  
+  # Access mode - must be supported by the PV
+  accessModes:
+    - ReadWriteOnce
+  
+  # Requested storage size
+  resources:
+    requests:
+      storage: 5Gi
+  
+  # Optional: Label selector to bind to specific PV
+  # selector:
+  #   matchLabels:
+  #     app: mongodb

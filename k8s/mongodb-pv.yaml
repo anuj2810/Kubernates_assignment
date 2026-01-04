@@ -1,0 +1,34 @@
+---
+# PersistentVolume for MongoDB
+# Provides storage for MongoDB data persistence
+# Uses hostPath for Minikube (not recommended for production)
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mongodb-pv
+  labels:
+    app: mongodb
+    type: local
+spec:
+  # Storage capacity
+  capacity:
+    storage: 5Gi
+  
+  # Volume can be mounted as read-write by a single node
+  accessModes:
+    - ReadWriteOnce
+  
+  # Reclaim policy - Retain data even if PVC is deleted
+  # Alternative: Delete (removes data when PVC is deleted)
+  persistentVolumeReclaimPolicy: Retain
+  
+  # Storage class name for binding with PVC
+  storageClassName: manual
+  
+  # hostPath storage (Minikube compatible)
+  # WARNING: hostPath is not suitable for production multi-node clusters
+  # Production alternatives: NFS, Cloud storage (AWS EBS, GCE PD, Azure Disk)
+  hostPath:
+    path: "/mnt/data/mongodb"
+    type: DirectoryOrCreate

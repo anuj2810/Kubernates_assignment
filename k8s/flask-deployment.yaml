@@ -1,0 +1,156 @@
+---
+# Flask Application Deployment
+# Manages Flask application pods with declarative configuration
+# Implements production-ready practices with health checks and resource management
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flask-app
+  namespace: default
+  labels:
+    app: flask-app
+    component: backend
+    tier: application
+spec:
+  # Minimum replicas for high availability
+  # HPA will manage this based on load
+  replicas: 2
+  
+  # Deployment strategy
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # Max pods above desired during update
+      maxUnavailable: 0  # Ensure zero-downtime deployments
+  
+  # Pod selector
+  selector:
+    matchLabels:
+      app: flask-app
+      component: backend
+  
+  # Pod template
+  template:
+    metadata:
+      labels:
+        app: flask-app
+        component: backend
+        tier: application
+    spec:
+      # Security context for pods
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      
+      containers:
+      - name: flask-app
+        # Replace with your Docker Hub username and image name
+        # Example: yourusername/flask-mongodb-app:v1.0
+        image: mrbtech2000/flask-mongodb-app:latest
+        
+        # Image pull policy
+        # Always: Pull image on every pod start (use with :latest)
+        # IfNotPresent: Use cached image if available (use with version tags)
+        imagePullPolicy: Always
+        
+        ports:
+        - containerPort: 5000
+          name: http
+          protocol: TCP
+        
+        # Environment variables for application configuration
+        env:
+        # MongoDB username from secret
+        - name: MONGO_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secret
+              key: mongodb-username
+        
+        # MongoDB password from secret
+        - name: MONGO_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secret
+              key: mongodb-password
+        
+        # MongoDB host (service name)
+        - name: MONGO_HOST
+          value: "mongodb-service"
+        
+        # MongoDB port
+        - name: MONGO_PORT
+          value: "27017"
+        
+        # Database and collection names
+        - name: MONGO_DATABASE
+          value: "flaskdb"
+        
+        - name: MONGO_COLLECTION
+          value: "records"
+        
+        # Resource requests and limits
+        # REQUESTS: Guaranteed resources (used for scheduling)
+        # LIMITS: Maximum resources (enforced by cgroups)
+        resources:
+          requests:
+            cpu: 200m       # 0.2 CPU cores - guaranteed
+            memory: 250Mi   # 250 MiB RAM - guaranteed
+          limits:
+            cpu: 500m       # 0.5 CPU cores - max allowed
+            memory: 500Mi   # 500 MiB RAM - max allowed
+        
+        # Liveness probe - checks if application is alive
+        # If this fails, Kubernetes will restart the container
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+            scheme: HTTP
+          initialDelaySeconds: 30  # Wait before first check
+          periodSeconds: 10        # Check every 10 seconds
+          timeoutSeconds: 5        # Timeout for probe
+          failureThreshold: 3      # Restart after 3 failures
+          successThreshold: 1      # Success after 1 check
+        
+        # Readiness probe - checks if application is ready to serve traffic
+        # If this fails, pod is removed from service endpoints (no traffic)
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+            scheme: HTTP
+          initialDelaySeconds: 10  # Wait before first check
+          periodSeconds: 5         # Check every 5 seconds
+          timeoutSeconds: 3        # Timeout for probe
+          failureThreshold: 3      # Mark unready after 3 failures
+          successThreshold: 1      # Mark ready after 1 success
+        
+        # Startup probe - gives application time to start
+        # Useful for slow-starting applications
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 5000
+            scheme: HTTP
+          initialDelaySeconds: 0
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 30     # Allow up to 300 seconds to start
+          successThreshold: 1
+        
+        # Security context for container
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          capabilities:
+            drop:
+            - ALL
+      
+      # Restart policy
+      restartPolicy: Always
+      
+      # DNS policy for service discovery
+      dnsPolicy: ClusterFirst

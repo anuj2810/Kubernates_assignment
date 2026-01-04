@@ -1,0 +1,31 @@
+---
+# MongoDB Service
+# ClusterIP service for internal communication only
+# Not exposed outside the cluster for security
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-service
+  namespace: default
+  labels:
+    app: mongodb
+    component: database
+spec:
+  # ClusterIP: Service is only accessible within the cluster
+  # This is secure - MongoDB should not be exposed externally
+  type: ClusterIP
+  
+  # Selector to target MongoDB pods
+  selector:
+    app: mongodb
+    component: database
+  
+  ports:
+  - port: 27017          # Service port
+    targetPort: 27017    # Container port
+    protocol: TCP
+    name: mongodb
+  
+  # Optional: Session affinity for consistent routing
+  # sessionAffinity: ClientIP

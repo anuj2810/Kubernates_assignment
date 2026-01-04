@@ -1,0 +1,6 @@
+# Flask Application Dependencies
+# Production-grade Python packages with pinned versions for reproducibility
+
+Flask==3.0.0
+pymongo==4.6.1
+gunicorn==21.2.0
